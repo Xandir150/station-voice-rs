@@ -3,7 +3,6 @@ mod common;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use common::*;
 use serde_json::{Value, json};
-use station_voice_rs::handlers::handle_transcribe;
 use tokio_tungstenite::tungstenite::Message;
 
 fn params(key: &str, wav: &[u8]) -> Value {
@@ -43,9 +42,12 @@ async fn sends_framed_pcm_and_returns_final_text() {
     })
     .await;
 
-    let response = handle_transcribe(params("audio_b64", &wav(1, 16_000, 16, &samples)), settings)
-        .await
-        .unwrap();
+    let response = handle_transcribe(
+        params("audio_b64", &wav(1, 16_000, 16, &samples)),
+        &settings,
+    )
+    .await
+    .unwrap();
     assert_eq!(response, json!({"text": "Включи свет."}));
 
     let (request, frames, end) = server.await.unwrap();
@@ -86,7 +88,7 @@ async fn alias_key_works_and_exception_becomes_error() {
 
     let err = handle_transcribe(
         params("audio_base64", &wav(1, 16_000, 16, &[0; 160])),
-        settings,
+        &settings,
     )
     .await
     .unwrap_err();
@@ -104,7 +106,7 @@ async fn close_without_result_gives_empty_text() {
 
     let response = handle_transcribe(
         params("audio_b64", &wav(1, 16_000, 16, &[0; 160])),
-        settings,
+        &settings,
     )
     .await
     .unwrap();
@@ -116,7 +118,7 @@ async fn empty_audio_does_not_connect() {
     // по этому адресу никто не слушает: подключение вернуло бы ошибку
     let response = handle_transcribe(
         params("audio_b64", &wav(1, 16_000, 16, &[])),
-        settings("ws://127.0.0.1:1"),
+        &settings("ws://127.0.0.1:1"),
     )
     .await
     .unwrap();
@@ -132,7 +134,7 @@ async fn bad_input_is_rejected() {
         (params("audio_b64", b"not a wav"), "Нужен WAV 16 бит"),
     ];
     for (input, expected) in cases {
-        let err = handle_transcribe(input, settings("ws://127.0.0.1:1"))
+        let err = handle_transcribe(input, &settings("ws://127.0.0.1:1"))
             .await
             .unwrap_err();
         assert!(err.starts_with(expected), "{err}");
