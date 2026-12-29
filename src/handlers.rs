@@ -1,10 +1,10 @@
 use crate::config::*;
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::sync::Arc;
 use tokio::sync::Mutex;
-use tokio::time::{timeout, Duration};
+use tokio::time::{Duration, timeout};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use url::Url;
 
@@ -33,12 +33,14 @@ fn get_voice(settings: &Arc<Mutex<Value>>) -> String {
 }
 
 fn message_id() -> String {
+    static COUNTER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     format!(
-        "msg-{}",
+        "msg-{}-{}",
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
-            .as_millis()
+            .as_millis(),
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
     )
 }
 
@@ -109,13 +111,13 @@ pub async fn handle_speak(params: Value, settings: Arc<Mutex<Value>>) -> Result<
     eprintln!("[station-voice-rs] handle_speak: WebSocket подключен успешно!");
 
     let (mut write, mut read) = ws_stream.split();
-    let msg_id = message_id();
     let lang = "ru-RU";
 
     let mut all_pcm = Vec::new();
     let parts = split_text(&text, CHUNK_CHARS);
 
     for part in parts {
+        let msg_id = message_id();
         let req = json!({
             "event": {
                 "header": {"namespace": "TTS", "name": "Generate", "messageId": msg_id},
