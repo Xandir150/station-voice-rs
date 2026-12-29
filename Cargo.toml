@@ -10,7 +10,7 @@ tokio = { version = "1.35", features = ["macros", "rt", "net", "time", "sync", "
 tokio-tungstenite = { version = "0.20", features = ["rustls-tls-webpki-roots"] }
 base64 = "0.22"
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-url = "2.5.9"
+serde = "1.0.230"
 
 [profile.release]
 opt-level = "z"

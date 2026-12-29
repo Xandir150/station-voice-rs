@@ -1,5 +1,6 @@
 pub mod audio;
 pub mod config;
-pub mod handlers;
+pub mod stt;
 pub mod text;
+pub mod tts;
 pub mod ws;

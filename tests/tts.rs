@@ -1,14 +1,16 @@
 mod common;
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use common::*;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use station_voice_rs::handlers::handle_speak;
 use tokio::net::TcpListener;
 use tokio_tungstenite::tungstenite::Message;
 
 fn audio_of(response: &Value) -> Vec<u8> {
-    STANDARD.decode(response["audio"].as_str().unwrap()).unwrap()
+    STANDARD
+        .decode(response["audio"].as_str().unwrap())
+        .unwrap()
 }
 
 #[tokio::test]
@@ -41,7 +43,9 @@ async fn returns_audio_of_own_stream_only() {
     })
     .await;
 
-    let response = handle_speak(json!({"text": "Привет."}), settings).await.unwrap();
+    let response = handle_speak(json!({"text": "Привет."}), &settings)
+        .await
+        .unwrap();
     assert_eq!(audio_of(&response), [1, 2, 3, 4]);
     assert_eq!(response["rate"], 24000);
 
@@ -50,7 +54,10 @@ async fn returns_audio_of_own_stream_only() {
     assert_eq!(req["event"]["header"]["name"], "Generate");
     assert_eq!(req["event"]["payload"]["text"], "Привет.");
     assert_eq!(req["event"]["payload"]["voice"], "test.voice");
-    assert_eq!(req["event"]["payload"]["format"], "audio/x-pcm;bit=16;rate=24000");
+    assert_eq!(
+        req["event"]["payload"]["format"],
+        "audio/x-pcm;bit=16;rate=24000"
+    );
 }
 
 #[tokio::test]
@@ -70,7 +77,9 @@ async fn long_text_is_sent_in_parts_with_unique_ids() {
     })
     .await;
 
-    let response = handle_speak(json!({"text": text}), settings).await.unwrap();
+    let response = handle_speak(json!({"text": text}), &settings)
+        .await
+        .unwrap();
     assert_eq!(audio_of(&response), [1, 1, 2, 2, 3, 3]);
 
     let requests = server.await.unwrap();
@@ -100,7 +109,9 @@ async fn server_exception_becomes_error() {
     })
     .await;
 
-    let err = handle_speak(json!({"text": "Привет."}), settings).await.unwrap_err();
+    let err = handle_speak(json!({"text": "Привет."}), &settings)
+        .await
+        .unwrap_err();
     assert_eq!(err, "TTS server error: лимит");
 }
 
@@ -113,7 +124,9 @@ async fn empty_audio_is_reported_in_response() {
     })
     .await;
 
-    let response = handle_speak(json!({"text": "Привет."}), settings).await.unwrap();
+    let response = handle_speak(json!({"text": "Привет."}), &settings)
+        .await
+        .unwrap();
     assert!(response.get("audio").is_none());
     assert!(response["error"].is_string());
 }
@@ -127,14 +140,18 @@ async fn close_frame_becomes_error() {
     })
     .await;
 
-    let err = handle_speak(json!({"text": "Привет."}), settings).await.unwrap_err();
+    let err = handle_speak(json!({"text": "Привет."}), &settings)
+        .await
+        .unwrap_err();
     assert_eq!(err, "Connection closed by server");
 }
 
 #[tokio::test]
 async fn missing_or_empty_text_is_rejected() {
     for params in [json!({}), json!({"text": ""}), json!({"text": 5})] {
-        let err = handle_speak(params, settings("ws://127.0.0.1:1")).await.unwrap_err();
+        let err = handle_speak(params, &settings("ws://127.0.0.1:1"))
+            .await
+            .unwrap_err();
         assert_eq!(err, "Missing or empty 'text'");
     }
 }
@@ -150,7 +167,7 @@ async fn unreachable_server_is_an_error() {
         .port();
 
     let url = format!("ws://127.0.0.1:{port}");
-    let err = handle_speak(json!({"text": "Привет."}), settings(&url))
+    let err = handle_speak(json!({"text": "Привет."}), &settings(&url))
         .await
         .unwrap_err();
     assert!(err.starts_with("WebSocket error"), "{err}");
@@ -166,6 +183,6 @@ async fn request_is_a_text_frame() {
     })
     .await;
 
-    let _ = handle_speak(json!({"text": "Привет."}), settings).await;
+    let _ = handle_speak(json!({"text": "Привет."}), &settings).await;
     assert!(matches!(server.await.unwrap(), Message::Text(_)));
 }
