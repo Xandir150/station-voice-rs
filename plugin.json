@@ -2,7 +2,7 @@
   "id": "station-voice-rs",
   "name": "STT/TTS Станции",
   "version": "0.2.0",
-  "description": "Родная озвучка Яндекс Станции (uniproxy, голоса Алисы) без ключей и подписок.",
+  "description": "Родная озвучка Яндекс Станции (uniproxy, голоса Алисы) без ключей и подписок. НЕ ИСПОЛЬЗОВАТЬ С VPN",
   "kind": "rust",
   "api": 2,
   "main": "station-voice-rs",
