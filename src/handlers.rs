@@ -1,3 +1,4 @@
+use crate::config::*;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
@@ -6,14 +7,6 @@ use tokio::sync::Mutex;
 use tokio::time::{timeout, Duration};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 use url::Url;
-
-const DEFAULT_WS_URL: &str = "wss://uniproxy.alice.yandex.net/uni.ws";
-const DEFAULT_VOICE: &str = "shitova.us"; // Можно изменить на список из
-const WS_TIMEOUT_MS: u64 = 25_000; // Увеличено до 25с, как в PR #139 для длинных фраз
-const STREAM_ID: u32 = 1;
-const FORMAT_TTS: &str = "audio/x-pcm;bit=16;rate=24000";
-const CHUNK_CHARS: usize = 700;
-const MAX_TEXT_CHARS: usize = 8000;
 
 fn get_ws_url(settings: &Arc<Mutex<Value>>) -> String {
     if let Ok(s) = settings.try_lock() {
@@ -102,7 +95,7 @@ pub async fn handle_speak(params: Value, settings: Arc<Mutex<Value>>) -> Result<
     eprintln!("[station-voice-rs] Подключение к: {}", ws_url);
     let url = Url::parse(&ws_url).map_err(|e| format!("Invalid ws_url: {}", e))?;
 
-    let (ws_stream, _) = timeout(Duration::from_millis(WS_TIMEOUT_MS), connect_async(url))
+    let (ws_stream, _) = timeout(WS_TIMEOUT, connect_async(url))
         .await
         .map_err(|_| {
             eprintln!("[station-voice-rs] handle_speak: Таймаут подключения к WebSocket");
@@ -126,7 +119,7 @@ pub async fn handle_speak(params: Value, settings: Arc<Mutex<Value>>) -> Result<
         let req = json!({
             "event": {
                 "header": {"namespace": "TTS", "name": "Generate", "messageId": msg_id},
-                "payload": {"text": part, "voice": voice, "lang": lang, "format": FORMAT_TTS, "speed": 1.0}
+                "payload": {"text": part, "voice": voice, "lang": lang, "format": TTS_FORMAT, "speed": 1.0}
             }
         });
         write
@@ -136,7 +129,7 @@ pub async fn handle_speak(params: Value, settings: Arc<Mutex<Value>>) -> Result<
 
         let mut stream_id: Option<u32> = None;
         let mut pcm = Vec::new();
-        let deadline = Duration::from_millis(WS_TIMEOUT_MS);
+        let deadline = WS_TIMEOUT;
 
         loop {
             let msg = timeout(deadline, read.next())
@@ -230,7 +223,7 @@ pub async fn handle_transcribe(
     let ws_url = get_ws_url(&_settings);
     let url = Url::parse(&ws_url).map_err(|e| format!("Invalid ws_url: {}", e))?;
 
-    let (ws_stream, _) = timeout(Duration::from_millis(WS_TIMEOUT_MS), connect_async(url))
+    let (ws_stream, _) = timeout(WS_TIMEOUT, connect_async(url))
         .await
         .map_err(|_| "Connection timeout")?
         .map_err(|e| format!("WebSocket error: {}", e))?;
@@ -276,7 +269,7 @@ pub async fn handle_transcribe(
         .await
         .map_err(|e| format!("Send end error: {}", e))?;
 
-    let deadline = Duration::from_millis(WS_TIMEOUT_MS);
+    let deadline = WS_TIMEOUT;
     while let Some(msg) = timeout(deadline, read.next())
         .await
         .map_err(|_| "Read timeout")?

@@ -1,9 +1,9 @@
 use jarvis_plugin_sdk::{process, Map, Plugin, Response};
 use serde_json::{json, Value};
+use station_voice_rs::config::{DEFAULT_VOICE, DEFAULT_WS_URL};
+use station_voice_rs::handlers;
 use std::sync::Arc;
 use tokio::sync::Mutex;
-
-pub mod handlers;
 
 pub struct StationVoice {
     settings: Arc<Mutex<Value>>,
@@ -11,44 +11,41 @@ pub struct StationVoice {
 
 impl Plugin for StationVoice {
     fn configure(&self, settings: Map<String, Value>) {
-        let settings_value = Value::Object(settings.into_iter().collect());
         if let Ok(mut s) = self.settings.try_lock() {
-            *s = settings_value;
+            *s = Value::Object(settings.into_iter().collect());
         }
     }
 
     fn request(&self, method: &str, params: Value) -> Response<'_> {
-        // КРИТИЧЕСКИ ВАЖНО: этот вывод появится в журнале YaJarvis!
-        eprintln!("[station-voice-rs] === ВЫЗВАН МЕТОД: '{}' ===", method);
-        eprintln!("[station-voice-rs] PARAMS: {:?}", params);
-
         let settings = self.settings.clone();
-        let method_owned = method.to_string();
+        let method = method.to_string();
 
         Box::pin(async move {
-            match method_owned.as_str() {
-                // Поддерживаем оба варианта именования, которые могут быть в ядре
+            let result = match method.as_str() {
                 "speak" | "tts.speak" => handlers::handle_speak(params, settings).await,
                 "transcribe" | "stt.transcribe" => {
                     handlers::handle_transcribe(params, settings).await
                 }
                 _ => {
-                    eprintln!("[station-voice-rs] Неизвестный метод, возвращаю Null");
+                    eprintln!("[station-voice-rs] неизвестный метод: {method}");
                     Ok(Value::Null)
                 }
+            };
+            if let Err(e) = &result {
+                eprintln!("[station-voice-rs] {method}: {e}");
             }
+            result
         })
     }
 }
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> std::io::Result<()> {
-    eprintln!("[station-voice-rs] Плагин запущен!");
     process::serve_rpc(|_init, _host| {
         Ok(Box::new(StationVoice {
             settings: Arc::new(Mutex::new(json!({
-                "voice": "shitova.us",
-                "ws_url": "wss://uniproxy.alice.yandex.net/uni.ws"
+                "voice": DEFAULT_VOICE,
+                "ws_url": DEFAULT_WS_URL
             }))),
         }))
     })
