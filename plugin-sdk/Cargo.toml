@@ -1,0 +1,21 @@
+[package]
+name = "jarvis-plugin-sdk"
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[dependencies]
+# Заменяем .workspace = true на явные, проверенные версии
+serde_json = "1.0"
+tokio = { version = "1.35", optional = true, features = ["io-std", "rt", "macros", "sync", "time"] }
+
+[features]
+process = ["dep:tokio"]
+
+[[example]]
+name = "process_echo"
+required-features = ["process"]
+
+[[example]]
+name = "rpc_bridge"
+required-features = ["process"]

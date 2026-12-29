@@ -1,0 +1,26 @@
+{
+  "id": "station-voice-rs",
+  "name": "STT/TTS Станции",
+  "version": "0.1.0",
+  "description": "Родная озвучка Яндекс Станции (uniproxy, голоса Алисы) без ключей и подписок.",
+  "kind": "rust",
+  "api": 2,
+  "main": "station-voice-rs",
+  "arch": "arm64",
+  "provides": ["stt", "tts"],
+  "permissions": ["network"],
+  "network_allow": ["uniproxy.alice.yandex.net"],
+  "min_core": "0.11.2",
+  "category": "assistant",
+  "icon": "voice",
+  "settings": [
+    {
+      "key": "voice",
+      "label": "Голос",
+      "type": "select",
+      "options": ["shitova.us", "zahar", "ermil", "jane", "oksana"],
+      "default": "shitova.us",
+      "hint": "shitova.us = Алиса"
+    }
+  ]
+}
